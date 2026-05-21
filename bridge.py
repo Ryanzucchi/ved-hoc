@@ -746,6 +746,36 @@ decoration {{
     with open(CONF_FILE, "w") as f:
         f.write(conf_content)
 
+def apply_terminal_colors(s):
+    bg = s.get("termColorBackground", "#000000")
+    fg = s.get("termColorForeground", "#ffffff")
+    
+    # Defesa contra valores corrompidos do QML
+    if bg == "undefined" or not bg: bg = "#000000"
+    if fg == "undefined" or not fg: fg = "#ffffff"
+    
+    log(f"Applying Terminal Colors (File Method): BG={bg}, FG={fg}")
+    
+    # Caminho para o arquivo de cores isolado
+    conf_path = os.path.expanduser("~/.config/kitty/visualfx-colors.conf")
+    
+    try:
+        # 1. Escreve as cores no arquivo de include
+        with open(conf_path, "w") as f:
+            f.write(f"background {bg}\n")
+            f.write(f"foreground {fg}\n")
+        
+        # 2. Tenta recarregar via comando oficial (mais forte que sinal)
+        # Usamos o caminho completo para o config
+        subprocess.run(["kitten", "@", "set-colors", "--all", "--configured", conf_path], capture_output=True)
+        
+        # 3. Envia sinal SIGUSR1 como fallback redundante
+        subprocess.run(["pkill", "-USR1", "kitty"], capture_output=True)
+        
+        log("Terminal color sync success.")
+    except Exception as e:
+        log(f"Terminal color sync (File Method) failed: {str(e)}")
+
 def main():
     if len(sys.argv) < 3: return
     
@@ -766,6 +796,7 @@ def main():
     run_hypr("reload")
     apply_runtime_config(s)
     apply_shader(active_texture, s)
+    apply_terminal_colors(s)
     log("Sync & Reload Complete.")
 
 if __name__ == "__main__":

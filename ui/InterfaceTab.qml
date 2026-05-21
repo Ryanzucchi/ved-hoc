@@ -10,14 +10,14 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 20
 
-    NText { text: "Noctalia Interface"; font.bold: true; color: "#6750A4" }
+    NText { text: "Noctalia Interface"; font.bold: true; color: Color.mPrimary }
 
     ColumnLayout {
         Layout.fillWidth: true; spacing: 4
         RowLayout {
             Layout.fillWidth: true
             NText { text: "Arredondamento Global"; Layout.fillWidth: true }
-            NText { text: (pluginApi?.pluginSettings?.noctaliaRadius ?? 1.0).toFixed(2); color: "#6750A4"; font.bold: true }
+            NText { text: (pluginApi?.pluginSettings?.noctaliaRadius ?? 1.0).toFixed(2); color: Color.mPrimary; font.bold: true }
         }
         NValueSlider {
             Layout.fillWidth: true; value: pluginApi?.pluginSettings?.noctaliaRadius ?? 1.0; from: 0.0; to: 2.0
@@ -31,7 +31,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             NText { text: "Escala da UI"; Layout.fillWidth: true }
-            NText { text: (pluginApi?.pluginSettings?.uiScale ?? 1.0).toFixed(2) + "x"; color: "#6750A4"; font.bold: true }
+            NText { text: (pluginApi?.pluginSettings?.uiScale ?? 1.0).toFixed(2) + "x"; color: Color.mPrimary; font.bold: true }
         }
         NValueSlider {
             Layout.fillWidth: true; value: pluginApi?.pluginSettings?.uiScale ?? 1.0; from: 0.5; to: 1.5

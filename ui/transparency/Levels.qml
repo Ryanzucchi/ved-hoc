@@ -10,7 +10,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 20
 
-    NText { text: "Opacidade das Janelas"; font.bold: true; color: "#6750A4" }
+    NText { text: "Opacidade das Janelas"; font.bold: true; color: Color.mPrimary }
 
     // --- Active Window ---
     ColumnLayout {
@@ -21,7 +21,7 @@ ColumnLayout {
             NText { text: "Active Window (Foco)"; Layout.fillWidth: true }
             NText { 
                 text: Math.round((pluginApi?.pluginSettings?.hyprActiveOpacity ?? 1.0) * 100) + "%"
-                color: "#6750A4"; font.bold: true 
+                color: Color.mPrimary; font.bold: true 
             }
         }
         NValueSlider {
@@ -46,7 +46,7 @@ ColumnLayout {
             NText { text: "Inactive Windows (Fundo)"; Layout.fillWidth: true }
             NText { 
                 text: Math.round((pluginApi?.pluginSettings?.hyprInactiveOpacity ?? 1.0) * 100) + "%"
-                color: "#6750A4"; font.bold: true 
+                color: Color.mPrimary; font.bold: true 
             }
         }
         NValueSlider {
@@ -71,7 +71,7 @@ ColumnLayout {
             NText { text: "Fullscreen Windows"; Layout.fillWidth: true }
             NText { 
                 text: Math.round((pluginApi?.pluginSettings?.hyprFullscreenOpacity ?? 1.0) * 100) + "%"
-                color: "#6750A4"; font.bold: true 
+                color: Color.mPrimary; font.bold: true 
             }
         }
         NValueSlider {

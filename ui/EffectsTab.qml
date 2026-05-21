@@ -7,6 +7,7 @@ import "effects"
 ColumnLayout {
     id: root
     property var pluginApi
+    property var screen
     signal changed()
     signal applyShader(string name)
 
@@ -44,7 +45,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 NText { text: "Blur Size (Intensidade)"; Layout.fillWidth: true }
-                NText { text: Math.round(pluginApi?.pluginSettings?.hyprBlurSize ?? 5) + "px"; color: "#6750A4"; font.bold: true }
+                NText { text: Math.round(pluginApi?.pluginSettings?.hyprBlurSize ?? 5) + "px"; color: Color.mPrimary; font.bold: true }
             }
             NValueSlider {
                 Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprBlurSize ?? 5; from: 0; to: 30
@@ -57,7 +58,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 NText { text: "Brightness (Brilho)"; Layout.fillWidth: true }
-                NText { text: (pluginApi?.pluginSettings?.hyprBlurBrightness ?? 1.0).toFixed(2); color: "#6750A4"; font.bold: true }
+                NText { text: (pluginApi?.pluginSettings?.hyprBlurBrightness ?? 1.0).toFixed(2); color: Color.mPrimary; font.bold: true }
             }
             NValueSlider {
                 Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprBlurBrightness ?? 1.0; from: 0.0; to: 2.0
@@ -83,6 +84,7 @@ ColumnLayout {
     ColorSubTab {
         visible: root.subTab === "Cor"
         pluginApi: root.pluginApi
+        screen: root.screen
         onChanged: root.changed()
     }
 }

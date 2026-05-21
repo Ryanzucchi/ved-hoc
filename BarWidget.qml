@@ -27,6 +27,8 @@ Rectangle {
 
   color: Style.capsuleColor
   radius: Style.radiusM
+  border.color: Style.capsuleBorderColor
+  border.width: Style.capsuleBorderWidth
 
   RowLayout {
     id: row
@@ -35,9 +37,9 @@ Rectangle {
 
     // Círculo animado com efeitos customizáveis
     Rectangle {
-      width: 12
-      height: 12
-      radius: 6
+      width: 10
+      height: 10
+      radius: width / 2
       
       color: root.useRainbow 
         ? Qt.hsla(hueAnim.value, 0.7, 0.6, 1.0)

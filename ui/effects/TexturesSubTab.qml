@@ -38,7 +38,7 @@ ColumnLayout {
         return ["frosted", "reeded", "mosaic", "grid", "dots", "honeycomb", "prism", "ice", "rain", "etched", "bubbles", "cracked", "sand", "carbon"].includes(texture)
     }
 
-    NText { text: "Biblioteca de Texturas (20+)"; font.bold: true; color: "#6750A4" }
+    NText { text: "Biblioteca de Texturas (20+)"; font.bold: true; color: Color.mPrimary }
 
     NToggle {
         label: "Modo Avançado (shader por janela)"
@@ -105,7 +105,7 @@ ColumnLayout {
 
         NText { 
             text: "Ajustes de " + root.selectedTexture.toUpperCase()
-            font.bold: true; color: "#6750A4"; font.pixelSize: 14 
+            font.bold: true; color: Color.mPrimary; font.pixelSize: 14 
         }
 
         NValueSlider {

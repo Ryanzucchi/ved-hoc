@@ -57,7 +57,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 NText { text: "Active Window (Foco)"; Layout.fillWidth: true }
-                NText { text: Math.round((pluginApi?.pluginSettings?.hyprActiveOpacity ?? 1.0) * 100) + "%"; color: "#6750A4"; font.bold: true }
+                NText { text: Math.round((pluginApi?.pluginSettings?.hyprActiveOpacity ?? 1.0) * 100) + "%"; color: Color.mPrimary; font.bold: true }
             }
             NValueSlider {
                 Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprActiveOpacity ?? 1.0; from: 0.1; to: 1.0
@@ -70,7 +70,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 NText { text: "Inactive Window (Fundo)"; Layout.fillWidth: true }
-                NText { text: Math.round((pluginApi?.pluginSettings?.hyprInactiveOpacity ?? 1.0) * 100) + "%"; color: "#6750A4"; font.bold: true }
+                NText { text: Math.round((pluginApi?.pluginSettings?.hyprInactiveOpacity ?? 1.0) * 100) + "%"; color: Color.mPrimary; font.bold: true }
             }
             NValueSlider {
                 Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprInactiveOpacity ?? 1.0; from: 0.1; to: 1.0
@@ -83,7 +83,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 NText { text: "Fullscreen Window"; Layout.fillWidth: true }
-                NText { text: Math.round((pluginApi?.pluginSettings?.hyprFullscreenOpacity ?? 1.0) * 100) + "%"; color: "#6750A4"; font.bold: true }
+                NText { text: Math.round((pluginApi?.pluginSettings?.hyprFullscreenOpacity ?? 1.0) * 100) + "%"; color: Color.mPrimary; font.bold: true }
             }
             NValueSlider {
                 Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprFullscreenOpacity ?? 1.0; from: 0.1; to: 1.0

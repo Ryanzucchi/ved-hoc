@@ -18,12 +18,12 @@ DraggableDesktopWidget {
     Rectangle {
         anchors.fill: parent
 
-        radius: 24
+        radius: Style.radiusL
 
-        color: "#cc0000"
+        color: Color.mSurface
 
-        border.width: 3
-        border.color: "#ffffff"
+        border.width: 1
+        border.color: Color.mOutline
 
         ColumnLayout {
             anchors.centerIn: parent

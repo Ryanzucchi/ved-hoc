@@ -10,6 +10,7 @@ Rectangle {
     id: root
 
     property var pluginApi: null
+    property var screen: null
     property string currentTab: "Interface"
 
     // Componente centralizado para execução
@@ -21,10 +22,10 @@ Rectangle {
 
     width: 480
     height: 650
-    radius: 20
-    color: "#111111ee"
-    border.width: 2
-    border.color: "#6750A4"
+    radius: Style.radiusL
+    color: Color.mSurface
+    border.width: 1
+    border.color: Color.mOutline
 
     ColumnLayout {
         anchors.fill: parent
@@ -34,7 +35,7 @@ Rectangle {
         // Cabeçalho
         RowLayout {
             Layout.fillWidth: true
-            NIcon { icon: "palette"; color: "#6750A4" }
+            NIcon { icon: "palette"; color: Color.mPrimary }
             NText { text: "VisualFX Pro Engine"; font.pixelSize: 22; font.weight: Font.Bold }
             Item { Layout.fillWidth: true }
             NIcon { icon: "x"; MouseArea { anchors.fill: parent; onClicked: root.parent.visible = false } }
@@ -44,7 +45,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true; spacing: 8
             Repeater {
-                model: ["Interface", "Janelas", "Efeitos", "Opacidade"]
+                model: ["Interface", "Janelas", "Efeitos", "Opacidade", "Terminal"]
                 delegate: NButton {
                     text: modelData; Layout.fillWidth: true
                     opacity: root.currentTab === modelData ? 1.0 : 0.5
@@ -53,7 +54,7 @@ Rectangle {
             }
         }
 
-        Rectangle { Layout.fillWidth: true; height: 1; color: "#333333" }
+        Rectangle { Layout.fillWidth: true; height: 1; color: Color.mOutline }
 
         // Conteúdo
         Flickable {
@@ -89,6 +90,13 @@ Rectangle {
                     onChanged: root.saveAndApply()
                     onApplyPreset: (active, inactive, blur, enabled) => root.applyPreset(active, inactive, blur, enabled)
                 }
+
+                TerminalTab {
+                    visible: root.currentTab === "Terminal"
+                    pluginApi: root.pluginApi
+                    screen: root.screen
+                    onChanged: root.saveAndApply()
+                }
             }
         }
 
@@ -104,13 +112,34 @@ Rectangle {
         saveAndApply()
     }
 
+    function applyNoctaliaStyle() {
+        if (!pluginApi || typeof Style === "undefined") return
+        
+        const s = pluginApi.pluginSettings
+        const radiusBase = s.noctaliaRadius ?? 1.0
+        const scaleBase = s.uiScale ?? 1.0
+        
+        // Injeção via Settings (O caminho oficial do Noctalia)
+        if (typeof Settings !== "undefined" && Settings.data && Settings.data.general) {
+            Settings.data.general.radiusRatio = radiusBase
+            Settings.data.general.iRadiusRatio = radiusBase
+            Settings.data.general.boxRadiusRatio = radiusBase
+            Settings.data.general.screenRadiusRatio = radiusBase
+            Settings.data.general.scaleRatio = scaleBase
+            
+            console.log("VisualFX: Settings.data.general ratios atualizados (Radius: " + radiusBase + ", Scale: " + scaleBase + ")")
+        }
+    }
+
     function saveAndApply() {
         if (!pluginApi) return
         
-        console.log("VisualFX: Iniciando sincronização...")
+        const s = pluginApi.pluginSettings
+        console.log("VisualFX: Sincronizando... BG=" + s.termColorBackground + " FG=" + s.termColorForeground)
+        
+        applyNoctaliaStyle()
         pluginApi.saveSettings()
         
-        const s = pluginApi.pluginSettings
         const args = [
             "hyprRounding=" + (s.hyprRounding ?? 5),
             "hyprActiveOpacity=" + (s.hyprActiveOpacity ?? 1.0),
@@ -142,10 +171,16 @@ Rectangle {
             "texSize=" + (s.texSize ?? 50.0),
             "texFineGrain=" + (s.texFineGrain ?? 0.5),
             "texSpeed=" + (s.texSpeed ?? 1.0),
-            "texContrast=" + (s.texContrast ?? 1.0)
+            "texContrast=" + (s.texContrast ?? 1.0),
+            "termColorBackground=" + (s.termColorBackground || "#000000"),
+            "termColorForeground=" + (s.termColorForeground || "#ffffff")
         ].join(",")
 
         engine.command = ["python3", "/home/zucchi/.config/noctalia/plugins/visualfx/bridge.py", "sync", args]
         engine.running = true
+    }
+
+    Component.onCompleted: {
+        applyNoctaliaStyle()
     }
 }

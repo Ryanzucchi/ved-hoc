@@ -38,7 +38,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 NText { text: "Gaps (Windows)"; Layout.fillWidth: true }
-                NText { text: Math.round(pluginApi?.pluginSettings?.hyprGaps ?? 5) + "px"; color: "#6750A4"; font.bold: true }
+                NText { text: Math.round(pluginApi?.pluginSettings?.hyprGaps ?? 5) + "px"; color: Color.mPrimary; font.bold: true }
             }
             NValueSlider {
                 Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprGaps ?? 5; from: 0; to: 40
@@ -51,7 +51,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 NText { text: "Border Size"; Layout.fillWidth: true }
-                NText { text: Math.round(pluginApi?.pluginSettings?.hyprBorder ?? 2) + "px"; color: "#6750A4"; font.bold: true }
+                NText { text: Math.round(pluginApi?.pluginSettings?.hyprBorder ?? 2) + "px"; color: Color.mPrimary; font.bold: true }
             }
             NValueSlider {
                 Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprBorder ?? 2; from: 0; to: 15
@@ -70,7 +70,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 NText { text: "Window Rounding"; Layout.fillWidth: true }
-                NText { text: Math.round(pluginApi?.pluginSettings?.hyprRounding ?? 5) + "px"; color: "#6750A4"; font.bold: true }
+                NText { text: Math.round(pluginApi?.pluginSettings?.hyprRounding ?? 5) + "px"; color: Color.mPrimary; font.bold: true }
             }
             NValueSlider {
                 Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprRounding ?? 5; from: 0; to: 30
@@ -83,7 +83,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 NText { text: "Shadow Range"; Layout.fillWidth: true }
-                NText { text: Math.round(pluginApi?.pluginSettings?.hyprShadowRange ?? 4) + "px"; color: "#6750A4"; font.bold: true }
+                NText { text: Math.round(pluginApi?.pluginSettings?.hyprShadowRange ?? 4) + "px"; color: Color.mPrimary; font.bold: true }
             }
             NValueSlider {
                 Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprShadowRange ?? 4; from: 0; to: 50

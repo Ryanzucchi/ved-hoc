@@ -10,7 +10,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 20
 
-    NText { text: "Hyprland Layout"; font.bold: true; color: "#6750A4" }
+    NText { text: "Hyprland Layout"; font.bold: true; color: Color.mPrimary }
 
     // --- Gaps ---
     ColumnLayout {
@@ -21,7 +21,7 @@ ColumnLayout {
             NText { text: "Gaps (Espaçamento)"; Layout.fillWidth: true }
             NText { 
                 text: Math.round(pluginApi?.pluginSettings?.hyprGaps ?? 5) + "px"
-                color: "#6750A4"; font.bold: true 
+                color: Color.mPrimary; font.bold: true 
             }
         }
         NValueSlider {
@@ -49,7 +49,7 @@ ColumnLayout {
             NText { text: "Border Size (Bordas)"; Layout.fillWidth: true }
             NText { 
                 text: Math.round(pluginApi?.pluginSettings?.hyprBorder ?? 2) + "px"
-                color: "#6750A4"; font.bold: true 
+                color: Color.mPrimary; font.bold: true 
             }
         }
         NValueSlider {

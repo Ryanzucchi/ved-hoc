@@ -45,3 +45,8 @@
 - **Fullscreen Window**: `hyprFullscreenOpacity`.
 ### Sub-Tab: Rápido
 - **Presets**: Glass, Ghost, Solid.
+
+## 5. Terminal (TerminalTab.qml)
+- **Terminal Background**: `termColorBackground`. Changes the internal background of the terminal (Kitty).
+- **Terminal Foreground**: `termColorForeground`. Changes the internal text color of the terminal.
+- **Presets**: Matrix Classic, Deep Blue.

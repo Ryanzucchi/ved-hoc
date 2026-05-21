@@ -54,7 +54,9 @@
       "texSize": 50.0,
       "texFineGrain": 0.5,
       "texSpeed": 1.0,
-      "texContrast": 1.0
+      "texContrast": 1.0,
+      "termColorBackground": "#000000",
+      "termColorForeground": "#ffffff"
     }
   }
 }
