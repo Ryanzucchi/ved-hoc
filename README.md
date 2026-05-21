@@ -1,4 +1,4 @@
-# VisualFX Plugin - Documentação Técnica
+# VisualFX Plugin v0.1.0 - Documentação Técnica
 
 ## Status Atual do Projeto
 O plugin `visualfx` está em desenvolvimento para o shell Noctalia, com o objetivo de fornecer customização visual profunda tanto para a interface do shell quanto para o gerenciador de janelas Hyprland.
