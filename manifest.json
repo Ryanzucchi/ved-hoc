@@ -1,0 +1,60 @@
+{
+  "id": "visualfx",
+  "name": "VisualFX",
+  "version": "0.1.0",
+  "minNoctaliaVersion": "4.6.6",
+  "author": "Zucchi",
+  "description": "Advanced visual customization plugin.",
+  "tags": [
+    "Desktop",
+    "Visual",
+    "Effects"
+  ],
+ "entryPoints": {
+   "desktopWidget": "DesktopWidget.qml",
+   "barWidget": "BarWidget.qml",
+   "panel": "Panel.qml",
+   "settings": "Settings.qml"
+ },
+  "metadata": {
+    "defaultSettings": {
+      "glowIntensity": 0.7,
+      "rotationSpeed": 0.5,
+      "useRainbow": true,
+      "blurBackground": true,
+      "noctaliaRadius": 1.0,
+      "uiScale": 1.0,
+      "hyprGaps": 5,
+      "hyprBorder": 2,
+      "hyprRounding": 5,
+      "hyprShadowRange": 4,
+      "hyprBlurEnabled": true,
+      "hyprBlurSize": 5,
+      "hyprBlurNoise": 0.0,
+      "hyprBlurVibrancy": 0.16,
+      "hyprBlurContrast": 1.0,
+      "hyprBlurBrightness": 1.0,
+      "hyprBlurXray": false,
+      "filterTerminal": true,
+      "filterBrowser": false,
+      "filterGlobal": false,
+      "hyprActiveOpacity": 1.0,
+      "hyprInactiveOpacity": 1.0,
+      "hyprFullscreenOpacity": 1.0,
+      "activeTexture": "none",
+      "shaderBackend": "darkwindow",
+      "shaderGlobal": false,
+      "shaderColor": "#ffffff",
+      "shaderColorMix": 0.0,
+      "shaderColorGlow": 0.35,
+      "texIntensity": 0.35,
+      "texRelief": 1.0,
+      "texFrequency": 200.0,
+      "texDirection": 0.0,
+      "texSize": 50.0,
+      "texFineGrain": 0.5,
+      "texSpeed": 1.0,
+      "texContrast": 1.0
+    }
+  }
+}

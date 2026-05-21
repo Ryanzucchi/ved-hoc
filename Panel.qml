@@ -1,0 +1,151 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import qs.Commons
+import qs.Widgets
+import "ui"
+
+Rectangle {
+    id: root
+
+    property var pluginApi: null
+    property string currentTab: "Interface"
+
+    // Componente centralizado para execução
+    Process {
+        id: engine
+        command: ["python3", "/home/zucchi/.config/noctalia/plugins/visualfx/bridge.py", "sync", ""]
+        onRunningChanged: if (!running) console.log("VisualFX: Sync Engine Finished.")
+    }
+
+    width: 480
+    height: 650
+    radius: 20
+    color: "#111111ee"
+    border.width: 2
+    border.color: "#6750A4"
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 20
+        spacing: 15
+
+        // Cabeçalho
+        RowLayout {
+            Layout.fillWidth: true
+            NIcon { icon: "palette"; color: "#6750A4" }
+            NText { text: "VisualFX Pro Engine"; font.pixelSize: 22; font.weight: Font.Bold }
+            Item { Layout.fillWidth: true }
+            NIcon { icon: "x"; MouseArea { anchors.fill: parent; onClicked: root.parent.visible = false } }
+        }
+
+        // Barra de Abas
+        RowLayout {
+            Layout.fillWidth: true; spacing: 8
+            Repeater {
+                model: ["Interface", "Janelas", "Efeitos", "Opacidade"]
+                delegate: NButton {
+                    text: modelData; Layout.fillWidth: true
+                    opacity: root.currentTab === modelData ? 1.0 : 0.5
+                    onClicked: root.currentTab = modelData
+                }
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; height: 1; color: "#333333" }
+
+        // Conteúdo
+        Flickable {
+            Layout.fillWidth: true; Layout.fillHeight: true
+            contentHeight: contentColumn.height; clip: true
+
+            ColumnLayout {
+                id: contentColumn
+                width: parent.width; spacing: 15
+
+                InterfaceTab {
+                    visible: root.currentTab === "Interface"
+                    pluginApi: root.pluginApi
+                    onChanged: root.saveAndApply()
+                }
+
+                WindowsTab {
+                    visible: root.currentTab === "Janelas"
+                    pluginApi: root.pluginApi
+                    onChanged: root.saveAndApply()
+                }
+
+                EffectsTab {
+                    visible: root.currentTab === "Efeitos"
+                    pluginApi: root.pluginApi
+                    onChanged: root.saveAndApply()
+                    onApplyShader: name => root.saveAndApply()
+                }
+
+                OpacityTab {
+                    visible: root.currentTab === "Opacidade"
+                    pluginApi: root.pluginApi
+                    onChanged: root.saveAndApply()
+                    onApplyPreset: (active, inactive, blur, enabled) => root.applyPreset(active, inactive, blur, enabled)
+                }
+            }
+        }
+
+        NButton { Layout.fillWidth: true; text: "Force Engine Sync"; onClicked: saveAndApply() }
+    }
+
+    function applyPreset(active, inactive, blur, enabled) {
+        if (!pluginApi) return
+        pluginApi.pluginSettings.hyprActiveOpacity = active
+        pluginApi.pluginSettings.hyprInactiveOpacity = inactive
+        pluginApi.pluginSettings.hyprBlurSize = blur
+        pluginApi.pluginSettings.hyprBlurEnabled = enabled
+        saveAndApply()
+    }
+
+    function saveAndApply() {
+        if (!pluginApi) return
+        
+        console.log("VisualFX: Iniciando sincronização...")
+        pluginApi.saveSettings()
+        
+        const s = pluginApi.pluginSettings
+        const args = [
+            "hyprRounding=" + (s.hyprRounding ?? 5),
+            "hyprActiveOpacity=" + (s.hyprActiveOpacity ?? 1.0),
+            "hyprInactiveOpacity=" + (s.hyprInactiveOpacity ?? 1.0),
+            "hyprFullscreenOpacity=" + (s.hyprFullscreenOpacity ?? 1.0),
+            "hyprShadowRange=" + (s.hyprShadowRange ?? 4),
+            "hyprBlurEnabled=" + (s.hyprBlurEnabled !== false ? "true" : "false"),
+            "hyprBlurSize=" + (s.hyprBlurSize ?? 5),
+            "hyprBlurNoise=" + (s.hyprBlurNoise ?? 0.0),
+            "hyprBlurVibrancy=" + (s.hyprBlurVibrancy ?? 0.16),
+            "hyprBlurContrast=" + (s.hyprBlurContrast ?? 1.0),
+            "hyprBlurBrightness=" + (s.hyprBlurBrightness ?? 1.0),
+            "hyprBlurXray=" + (s.hyprBlurXray === true ? "true" : "false"),
+            "hyprGaps=" + (s.hyprGaps ?? 5),
+            "hyprBorder=" + (s.hyprBorder ?? 2),
+            "filterTerminal=" + (s.filterTerminal !== false ? "true" : "false"),
+            "filterBrowser=" + (s.filterBrowser === true ? "true" : "false"),
+            "filterGlobal=" + (s.filterGlobal === true ? "true" : "false"),
+            "activeTexture=" + (s.activeTexture ?? "none"),
+            "shaderBackend=" + (s.shaderBackend ?? "darkwindow"),
+            "shaderGlobal=" + (s.shaderGlobal === true ? "true" : "false"),
+            "shaderColor=" + (s.shaderColor || "#ffffff"),
+            "shaderColorMix=" + (s.shaderColorMix ?? 0.0),
+            "shaderColorGlow=" + (s.shaderColorGlow ?? 0.35),
+            "texIntensity=" + (s.texIntensity ?? 0.35),
+            "texRelief=" + (s.texRelief ?? 1.0),
+            "texFrequency=" + (s.texFrequency ?? 200.0),
+            "texDirection=" + (s.texDirection ?? 0.0),
+            "texSize=" + (s.texSize ?? 50.0),
+            "texFineGrain=" + (s.texFineGrain ?? 0.5),
+            "texSpeed=" + (s.texSpeed ?? 1.0),
+            "texContrast=" + (s.texContrast ?? 1.0)
+        ].join(",")
+
+        engine.command = ["python3", "/home/zucchi/.config/noctalia/plugins/visualfx/bridge.py", "sync", args]
+        engine.running = true
+    }
+}
