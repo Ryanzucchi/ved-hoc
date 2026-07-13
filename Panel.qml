@@ -12,12 +12,24 @@ Rectangle {
     property var pluginApi: null
     property var screen: null
     property string currentTab: "Interface"
+    property string pendingSyncArgs: ""
 
     // Componente centralizado para execução
     Process {
         id: engine
         command: ["python3", "/home/zucchi/.config/noctalia/plugins/visualfx/bridge.py", "sync", ""]
         onRunningChanged: if (!running) console.log("VisualFX: Sync Engine Finished.")
+    }
+
+    Timer {
+        id: syncTimer
+        interval: 220
+        repeat: false
+        onTriggered: {
+            root.applyNoctaliaStyle()
+            if (root.pluginApi) root.pluginApi.saveSettings()
+            root.runEngine(root.pendingSyncArgs)
+        }
     }
 
     width: 480
@@ -35,7 +47,7 @@ Rectangle {
         // Cabeçalho
         RowLayout {
             Layout.fillWidth: true
-            NIcon { icon: "palette"; color: Color.mPrimary }
+            NIcon { icon: "magic-wand"; color: Color.mPrimary }
             NText { text: "VisualFX Pro Engine"; font.pixelSize: 22; font.weight: Font.Bold }
             Item { Layout.fillWidth: true }
             NIcon { icon: "x"; MouseArea { anchors.fill: parent; onClicked: root.parent.visible = false } }
@@ -45,7 +57,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true; spacing: 8
             Repeater {
-                model: ["Interface", "Janelas", "Efeitos", "Opacidade", "Terminal"]
+                model: ["Interface", "Janelas", "Efeitos", "Opacidade", "Terminal", "Avançado", "Studio"]
                 delegate: NButton {
                     text: modelData; Layout.fillWidth: true
                     opacity: root.currentTab === modelData ? 1.0 : 0.5
@@ -60,6 +72,7 @@ Rectangle {
         Flickable {
             Layout.fillWidth: true; Layout.fillHeight: true
             contentHeight: contentColumn.height; clip: true
+            interactive: root.currentTab !== "Studio"
 
             ColumnLayout {
                 id: contentColumn
@@ -74,6 +87,7 @@ Rectangle {
                 WindowsTab {
                     visible: root.currentTab === "Janelas"
                     pluginApi: root.pluginApi
+                    screen: root.screen
                     onChanged: root.saveAndApply()
                 }
 
@@ -97,10 +111,23 @@ Rectangle {
                     screen: root.screen
                     onChanged: root.saveAndApply()
                 }
+
+                AdvancedTab {
+                    visible: root.currentTab === "Avançado"
+                    pluginApi: root.pluginApi
+                    onChanged: root.saveAndApply()
+                    onForceSync: root.saveAndApply(true)
+                }
+
+                StudioTab {
+                    visible: root.currentTab === "Studio"
+                    pluginApi: root.pluginApi
+                    onChanged: root.saveAndApply()
+                }
             }
         }
 
-        NButton { Layout.fillWidth: true; text: "Force Engine Sync"; onClicked: saveAndApply() }
+        NButton { Layout.fillWidth: true; text: "Force Engine Sync"; onClicked: saveAndApply(true) }
     }
 
     function applyPreset(active, inactive, blur, enabled) {
@@ -131,14 +158,10 @@ Rectangle {
         }
     }
 
-    function saveAndApply() {
+    function saveAndApply(forceNow) {
         if (!pluginApi) return
         
         const s = pluginApi.pluginSettings
-        console.log("VisualFX: Sincronizando... BG=" + s.termColorBackground + " FG=" + s.termColorForeground)
-        
-        applyNoctaliaStyle()
-        pluginApi.saveSettings()
         
         const args = [
             "hyprRounding=" + (s.hyprRounding ?? 5),
@@ -148,16 +171,40 @@ Rectangle {
             "hyprShadowRange=" + (s.hyprShadowRange ?? 4),
             "hyprBlurEnabled=" + (s.hyprBlurEnabled !== false ? "true" : "false"),
             "hyprBlurSize=" + (s.hyprBlurSize ?? 5),
+            "hyprBlurPasses=" + (s.hyprBlurPasses ?? 2),
             "hyprBlurNoise=" + (s.hyprBlurNoise ?? 0.0),
             "hyprBlurVibrancy=" + (s.hyprBlurVibrancy ?? 0.16),
             "hyprBlurContrast=" + (s.hyprBlurContrast ?? 1.0),
             "hyprBlurBrightness=" + (s.hyprBlurBrightness ?? 1.0),
             "hyprBlurXray=" + (s.hyprBlurXray === true ? "true" : "false"),
+            "hyprAnimationsEnabled=" + (s.hyprAnimationsEnabled !== false ? "true" : "false"),
+            "hyprAnimationPreset=" + (s.hyprAnimationPreset || "balanced"),
+            "hyprAnimationSpeed=" + (s.hyprAnimationSpeed ?? 1.0),
+            "hyprAnimationPopin=" + (s.hyprAnimationPopin ?? 60),
+            "hyprWorkspaceAnimation=" + (s.hyprWorkspaceAnimation || "slide"),
+            "hyprLayerAnimation=" + (s.hyprLayerAnimation || "slide"),
             "hyprGaps=" + (s.hyprGaps ?? 5),
             "hyprBorder=" + (s.hyprBorder ?? 2),
+            "hyprLayoutMode=" + (s.hyprLayoutMode || "dwindle"),
+            "hyprDwindlePreserveSplit=" + (s.hyprDwindlePreserveSplit !== false ? "true" : "false"),
+            "hyprDwindleSmartSplit=" + (s.hyprDwindleSmartSplit === true ? "true" : "false"),
+            "hyprDwindleSmartResizing=" + (s.hyprDwindleSmartResizing !== false ? "true" : "false"),
+            "hyprDwindlePseudotile=" + (s.hyprDwindlePseudotile === true ? "true" : "false"),
+            "hyprMasterNewStatus=" + (s.hyprMasterNewStatus || "master"),
+            "hyprMasterNewOnTop=" + (s.hyprMasterNewOnTop === true ? "true" : "false"),
+            "hyprMasterMfact=" + (s.hyprMasterMfact ?? 0.55),
+            "hyprRoundingPower=" + (s.hyprRoundingPower ?? 2.0),
+            "hyprShadowEnabled=" + (s.hyprShadowEnabled !== false ? "true" : "false"),
+            "hyprShadowRenderPower=" + (s.hyprShadowRenderPower ?? 3),
+            "hyprShadowColor=" + (s.hyprShadowColor || "#1a1a1a"),
+            "hyprShadowAlpha=" + (s.hyprShadowAlpha ?? 0.93),
+            "hyprDimInactive=" + (s.hyprDimInactive === true ? "true" : "false"),
+            "hyprDimStrength=" + (s.hyprDimStrength ?? 0.2),
+            "hyprDimSpecial=" + (s.hyprDimSpecial ?? 0.2),
             "filterTerminal=" + (s.filterTerminal !== false ? "true" : "false"),
             "filterBrowser=" + (s.filterBrowser === true ? "true" : "false"),
             "filterGlobal=" + (s.filterGlobal === true ? "true" : "false"),
+            "customWindowRules=" + encodeURIComponent(s.customWindowRules || ""),
             "activeTexture=" + (s.activeTexture ?? "none"),
             "shaderBackend=" + (s.shaderBackend ?? "darkwindow"),
             "shaderGlobal=" + (s.shaderGlobal === true ? "true" : "false"),
@@ -176,6 +223,20 @@ Rectangle {
             "termColorForeground=" + (s.termColorForeground || "#ffffff")
         ].join(",")
 
+        root.pendingSyncArgs = args
+        if (forceNow === true) {
+            syncTimer.stop()
+            applyNoctaliaStyle()
+            pluginApi.saveSettings()
+            runEngine(args)
+        } else {
+            syncTimer.restart()
+        }
+    }
+
+    function runEngine(args) {
+        if (engine.running)
+            engine.running = false
         engine.command = ["python3", "/home/zucchi/.config/noctalia/plugins/visualfx/bridge.py", "sync", args]
         engine.running = true
     }
