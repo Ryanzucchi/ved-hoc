@@ -15,3 +15,6 @@
 - Shader library: physical GLSL templates live under `shaders/Texture/`; UI texture IDs must resolve to a real shader template.
 - Engine: `Panel.qml` calls `bridge.py`, which compiles user settings into `shaders/active_texture.frag`, applies the active shader through `hyprctl`, and writes isolated Lua to `~/.config/hypr/conf/visualfx.lua`.
 - Legacy path: `bridge.sh` is deprecated and must not edit `~/.config/hypr/conf/*.lua` directly.
+
+## Known Bugs & Fixes
+- **Wayland QML MouseArea Grab Lockup**: Avoid using `preventStealing: true` inside draggable `MouseArea` elements (especially sliders) in QML surfaces rendered by Quickshell/Wayland. If the backend compositor (e.g. Hyprland) reloads or triggers a layout evaluation while the mouse is pressed or immediately after, the Wayland pointer grab can drop but Qt may fail to un-press the `MouseArea`. This permanently freezes the surface, trapping future mouse clicks. Always ensure `onCanceled` is defined to clean up state if necessary, and strictly avoid `preventStealing: true` unless you explicitly want to risk losing Wayland pointer grabs during rapid configuration syncs.
