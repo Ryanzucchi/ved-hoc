@@ -2,34 +2,69 @@
 import sys
 import os
 import subprocess
+import shutil
+from urllib.parse import unquote
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 # Config
 os.environ["LC_NUMERIC"] = "C"
 LOG_FILE = "/tmp/visualfx_engine.log"
-HOME = os.getenv("HOME")
-PLUGIN_DIR = f"{HOME}/.config/noctalia/plugins/visualfx"
-LUA_FILE = f"{HOME}/.config/hypr/conf/visualfx.lua"
-CONF_FILE = f"{HOME}/.config/hypr/conf/visualfx.conf"
-ACTIVE_SHADER = f"{PLUGIN_DIR}/shaders/active_texture.frag"
-ACTIVE_DARKWINDOW_SHADER = f"{PLUGIN_DIR}/shaders/visualfx_darkwindow.glsl"
-LOCAL_DARKWINDOW_PLUGIN = f"{PLUGIN_DIR}/bin/hypr-darkwindow.so"
-TEXTURE_DIR = f"{PLUGIN_DIR}/shaders/Texture"
+
+def resolve_user_home():
+    env_home = Path(os.getenv("HOME") or "")
+    script_path = Path(__file__).resolve()
+    parts = script_path.parts
+    if ".config" in parts:
+        config_index = parts.index(".config")
+        inferred = Path(*parts[:config_index])
+        if env_home == Path("/root") and inferred != env_home:
+            return inferred
+    return env_home
+
+USER_HOME = resolve_user_home()
+HOME = str(USER_HOME)
+PLUGIN_DIR = Path(__file__).resolve().parent
+HYPRLAND_CONF = USER_HOME / ".config/hypr/hyprland.conf"
+HYPRLAND_LUA = USER_HOME / ".config/hypr/hyprland.lua"
+HYPR_CONF_DIR = USER_HOME / ".config/hypr/conf"
+LUA_FILE = HYPR_CONF_DIR / "visualfx.lua"
+CONF_FILE = HYPR_CONF_DIR / "visualfx.conf"
+ACTIVE_SHADER = PLUGIN_DIR / "shaders/active_texture.frag"
+ACTIVE_DARKWINDOW_SHADER = PLUGIN_DIR / "shaders/visualfx_darkwindow.glsl"
+LOCAL_DARKWINDOW_PLUGIN = PLUGIN_DIR / "bin/hypr-darkwindow.so"
+TEXTURE_DIR = PLUGIN_DIR / "shaders/Texture"
+BROWSER_CLASSES = ("firefox", "zen", "brave-browser", "brave", "chromium", "google-chrome")
+VISUALFX_LUA_REQUIRE = 'require("conf.visualfx")'
+VISUALFX_CONF_SOURCE = "source = ~/.config/hypr/conf/visualfx.conf"
 
 def log(msg):
     with open(LOG_FILE, "a") as f:
         f.write(f"{msg}\n")
 
+def atomic_write(path, content):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    previous_stat = path.stat() if path.exists() else None
+    with NamedTemporaryFile("w", delete=False, dir=str(path.parent)) as f:
+        f.write(content)
+        tmp_name = f.name
+    if previous_stat is not None:
+        os.chown(tmp_name, previous_stat.st_uid, previous_stat.st_gid)
+        os.chmod(tmp_name, previous_stat.st_mode & 0o777)
+    os.replace(tmp_name, path)
+
 def run_hypr(*args):
     try:
-        result = subprocess.run(["hyprctl", *args], capture_output=True, text=True)
+        result = subprocess.run(["hyprctl", *map(str, args)], capture_output=True, text=True)
         if result.returncode != 0:
-            log(f"hyprctl failed: {' '.join(args)} :: {result.stderr.strip()}")
+            log(f"hyprctl failed: {' '.join(map(str, args))} :: {result.stderr.strip()}")
     except FileNotFoundError:
         log("hyprctl not found.")
 
 def hypr_output(*args):
     try:
-        result = subprocess.run(["hyprctl", *args], capture_output=True, text=True)
+        result = subprocess.run(["hyprctl", *map(str, args)], capture_output=True, text=True)
         return result.stdout + result.stderr
     except FileNotFoundError:
         return ""
@@ -40,8 +75,8 @@ def has_plugin(name):
 def ensure_darkwindow_loaded():
     if has_plugin("darkwindow"):
         return True
-    if os.path.exists(LOCAL_DARKWINDOW_PLUGIN):
-        run_hypr("plugin", "load", LOCAL_DARKWINDOW_PLUGIN)
+    if LOCAL_DARKWINDOW_PLUGIN.exists():
+        run_hypr("plugin", "load", str(LOCAL_DARKWINDOW_PLUGIN))
         return has_plugin("darkwindow")
     return False
 
@@ -86,6 +121,90 @@ def clamp_float(value, default, min_value, max_value):
 def fmt_float(value):
     text = f"{value:.6f}".rstrip("0").rstrip(".")
     return text if "." in text else f"{text}.0"
+
+def hypr_rgba(hex_color, alpha):
+    color = str(hex_color or "#1a1a1a").strip()
+    if color.startswith("rgba(") and color.endswith(")"):
+        return color
+    color = color.lstrip("#")
+    if len(color) == 8:
+        return f"rgba({color.lower()})"
+    if len(color) != 6:
+        color = "1a1a1a"
+    alpha_byte = int(round(clamp_float(alpha, 0.93, 0.0, 1.0) * 255))
+    return f"rgba({color.lower()}{alpha_byte:02x})"
+
+def lua_string(value):
+    text = str(value or "")
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+def safe_choice(value, default, choices):
+    text = str(value or default)
+    return text if text in choices else default
+
+def custom_window_rules(raw):
+    decoded = unquote(str(raw or ""))
+    rules = []
+    for rule in decoded.replace("\n", ";").split(";"):
+        cleaned = rule.strip()
+        if cleaned and not cleaned.startswith("--"):
+            rules.append(cleaned)
+    return rules
+
+def animation_profile(s):
+    preset = safe_choice(s.get("hyprAnimationPreset"), "balanced", {"balanced", "snappy", "smooth", "minimal", "expressive"})
+    speed = clamp_float(s.get("hyprAnimationSpeed"), 1.0, 0.4, 2.0)
+    popin = int(round(clamp_float(s.get("hyprAnimationPopin"), 60.0, 0.0, 100.0)))
+    workspace = safe_choice(s.get("hyprWorkspaceAnimation"), "slide", {"slide", "fade", "slidefade"})
+    layer = safe_choice(s.get("hyprLayerAnimation"), "slide", {"slide", "fade"})
+
+    base = {
+        "balanced": (3.0, 7.0, "md3_decel", "menu_decel", "md3_accel"),
+        "snappy": (2.0, 4.5, "easeOutExpo", "menu_decel", "md3_accel"),
+        "smooth": (4.2, 8.5, "softAcDecel", "menu_decel", "md3_accel"),
+        "minimal": (1.6, 2.8, "linear", "linear", "linear"),
+        "expressive": (3.6, 7.8, "overshot", "menu_decel", "md3_accel"),
+    }[preset]
+
+    win_speed = max(1.0, base[0] / speed)
+    workspace_speed = max(1.0, base[1] / speed)
+    main_curve, layer_curve, out_curve = base[2], base[3], base[4]
+    window_style = f"popin {popin}%" if popin > 0 else "slide"
+    workspace_style = "slidefade" if workspace == "slidefade" else workspace
+    layer_style = "slide" if layer == "slide" else ""
+
+    bezier = [
+        "linear, 0, 0, 1, 1",
+        "md3_standard, 0.2, 0, 0, 1",
+        "md3_decel, 0.05, 0.7, 0.1, 1",
+        "md3_accel, 0.3, 0, 0.8, 0.15",
+        "overshot, 0.05, 0.9, 0.1, 1.1",
+        "menu_decel, 0.1, 1, 0, 1",
+        "menu_accel, 0.38, 0.04, 1, 0.07",
+        "easeOutExpo, 0.16, 1, 0.3, 1",
+        "softAcDecel, 0.26, 0.26, 0.15, 1",
+    ]
+    animations = [
+        f"windows, 1, {fmt_float(win_speed)}, {main_curve}, {window_style}",
+        f"windowsIn, 1, {fmt_float(win_speed)}, {main_curve}, {window_style}",
+        f"windowsOut, 1, {fmt_float(max(1.0, win_speed * 0.75))}, {out_curve}, {window_style}",
+        f"border, 1, {fmt_float(max(2.0, 10.0 / speed))}, default",
+        f"fade, 1, {fmt_float(win_speed)}, {main_curve}",
+        f"layersIn, 1, {fmt_float(win_speed)}, {layer_curve}{', ' + layer_style if layer_style else ''}",
+        f"layersOut, 1, {fmt_float(max(1.0, win_speed * 0.7))}, menu_accel",
+        f"fadeLayersIn, 1, {fmt_float(max(1.0, win_speed * 0.7))}, {layer_curve}",
+        f"fadeLayersOut, 1, {fmt_float(max(1.0, win_speed * 1.4))}, menu_accel",
+        f"workspaces, 1, {fmt_float(workspace_speed)}, {layer_curve}, {workspace_style}",
+        f"specialWorkspace, 1, {fmt_float(win_speed)}, {main_curve}, slidevert",
+    ]
+    return bezier, animations
+
+def shell_packages(raw):
+    allowed = []
+    for token in str(raw or "").replace(",", " ").split():
+        if all(c.isalnum() or c in "._+-@" for c in token):
+            allowed.append(token)
+    return allowed
 
 def shader_branch(texture_id):
     branches = {
@@ -550,7 +669,7 @@ def apply_shader(texture_id, s):
         
         # Tenta aplicar até 3 vezes caso o Hyprland ainda esteja registrando o shader
         for i in range(3):
-            result = subprocess.run(["hyprctl", "dispatch", "darkwindow:shade", "class:kitty", "visualfx_vitral"], 
+            result = subprocess.run(["hyprctl", "dispatch", "darkwindow:shade", "class:kitty", "visualfx_vitral"],
                                   capture_output=True, text=True)
             if "Unable to find shader" not in result.stderr and result.returncode == 0:
                 break
@@ -559,7 +678,7 @@ def apply_shader(texture_id, s):
 
     # screen_shader é global e pode inutilizar a tela. Só aplica com opt-in explícito.
     if str(s.get("shaderGlobal", "false")).lower() == "true":
-        run_hypr("keyword", "decoration:screen_shader", ACTIVE_SHADER)
+        run_hypr("keyword", "decoration:screen_shader", str(ACTIVE_SHADER))
         return
 
     log("Shader generated but not applied: Hypr-DarkWindow is not loaded and shaderGlobal=false.")
@@ -567,46 +686,14 @@ def apply_shader(texture_id, s):
 def write_shader_files(texture_id, s):
     if texture_id == "none":
         return
-    with open(ACTIVE_SHADER, "w") as f:
-        f.write(build_shader(texture_id, s))
-    with open(ACTIVE_DARKWINDOW_SHADER, "w") as f:
-        f.write(build_darkwindow_shader(texture_id, s))
+    atomic_write(ACTIVE_SHADER, build_shader(texture_id, s))
+    atomic_write(ACTIVE_DARKWINDOW_SHADER, build_darkwindow_shader(texture_id, s))
 
 def apply_runtime_config(s):
-    active_opacity = safe_num(s.get("hyprActiveOpacity"), 1.0)
-    inactive_opacity = safe_num(s.get("hyprInactiveOpacity"), 1.0)
-    fullscreen_opacity = safe_num(s.get("hyprFullscreenOpacity"), 1.0)
-
-    run_hypr("keyword", "general:gaps_in", safe_int(s.get("hyprGaps"), 5))
-    run_hypr("keyword", "general:gaps_out", safe_int(s.get("hyprGaps"), 5))
-    run_hypr("keyword", "general:border_size", safe_int(s.get("hyprBorder"), 2))
-    run_hypr("keyword", "decoration:rounding", safe_int(s.get("hyprRounding"), 5))
-    run_hypr("keyword", "decoration:active_opacity", active_opacity)
-    run_hypr("keyword", "decoration:inactive_opacity", inactive_opacity)
-    run_hypr("keyword", "decoration:fullscreen_opacity", fullscreen_opacity)
-    run_hypr("keyword", "decoration:shadow:range", safe_int(s.get("hyprShadowRange"), 4))
-    run_hypr("keyword", "decoration:blur:enabled", lua_bool(s.get("hyprBlurEnabled"), True))
-    run_hypr("keyword", "decoration:blur:size", safe_int(s.get("hyprBlurSize"), 5))
-    run_hypr("keyword", "decoration:blur:noise", safe_num(s.get("hyprBlurNoise"), 0.0))
-    run_hypr("keyword", "decoration:blur:vibrancy", safe_num(s.get("hyprBlurVibrancy"), 0.16))
-    run_hypr("keyword", "decoration:blur:contrast", safe_num(s.get("hyprBlurContrast"), 1.0))
-    run_hypr("keyword", "decoration:blur:brightness", safe_num(s.get("hyprBlurBrightness"), 1.0))
-    run_hypr("keyword", "decoration:blur:xray", lua_bool(s.get("hyprBlurXray"), False))
-
-    global_filter = str(s.get("filterGlobal", "false")).lower() == "true"
-    terminal_filter = str(s.get("filterTerminal", "true")).lower() == "true"
-    browser_filter = str(s.get("filterBrowser", "false")).lower() == "true"
-
-    run_hypr("keyword", "windowrule", "match:class .*, opacity 1.0 1.0")
-    if global_filter:
-        run_hypr("keyword", "windowrule", f"match:class .*, opacity {active_opacity} {inactive_opacity}")
-    else:
-        if terminal_filter:
-            run_hypr("keyword", "windowrule", f"match:class kitty, opacity {active_opacity} {inactive_opacity}")
-        if browser_filter:
-            for klass in ("firefox", "zen", "brave-browser"):
-                run_hypr("keyword", "windowrule", f"match:class {klass}, opacity {active_opacity} {inactive_opacity}")
-    run_hypr("keyword", "windowrule", f"match:fullscreen 1, opacity {fullscreen_opacity} {fullscreen_opacity}")
+    # The modern Hyprland parser rejects 'keyword' commands with 'Use eval'.
+    # Instead of spamming 30 IPC calls, we now rely entirely on writing the 
+    # configuration files and then calling 'hyprctl reload config-only'.
+    pass
 
 def write_lua(s):
     active_opacity = safe_num(s.get("hyprActiveOpacity"), 1.0)
@@ -615,6 +702,7 @@ def write_lua(s):
     global_filter = str(s.get("filterGlobal", "false")).lower() == "true"
     terminal_filter = str(s.get("filterTerminal", "true")).lower() == "true"
     browser_filter = str(s.get("filterBrowser", "false")).lower() == "true"
+    bezier, animations = animation_profile(s)
 
     rules = []
     if global_filter:
@@ -623,11 +711,14 @@ def write_lua(s):
         if terminal_filter:
             rules.append(f'"match:class kitty, opacity {active_opacity} {inactive_opacity}"')
         if browser_filter:
-            rules.append(f'"match:class firefox, opacity {active_opacity} {inactive_opacity}"')
-            rules.append(f'"match:class zen, opacity {active_opacity} {inactive_opacity}"')
-            rules.append(f'"match:class brave-browser, opacity {active_opacity} {inactive_opacity}"')
+            for klass in BROWSER_CLASSES:
+                rules.append(f'"match:class {klass}, opacity {active_opacity} {inactive_opacity}"')
     rules.append(f'"match:fullscreen 1, opacity {fullscreen_opacity} {fullscreen_opacity}"')
+    for rule in custom_window_rules(s.get("customWindowRules")):
+        rules.append(lua_string(rule))
     windowrules = ",\n        ".join(rules)
+    beziers = ",\n        ".join(lua_string(item) for item in bezier)
+    animation_rules = ",\n        ".join(lua_string(item) for item in animations)
     texture_id = s.get("activeTexture", "none")
     shader_backend = str(s.get("shaderBackend", "darkwindow")).lower()
     use_darkwindow = texture_id != "none" and shader_backend in ("darkwindow", "advanced")
@@ -652,14 +743,24 @@ end
 hl.config({{
     decoration = {{
         rounding = {safe_int(s.get('hyprRounding'), 5)},
+        rounding_power = {safe_num(s.get('hyprRoundingPower'), 2.0)},
         active_opacity = {active_opacity},
         inactive_opacity = {inactive_opacity},
         fullscreen_opacity = {fullscreen_opacity},
         screen_shader = "{ACTIVE_SHADER if s.get('activeTexture', 'none') != 'none' and str(s.get('shaderGlobal', 'false')).lower() == 'true' else ''}",
-        shadow_range = {safe_int(s.get('hyprShadowRange'), 4)},
+        dim_inactive = {lua_bool(s.get('hyprDimInactive'), False)},
+        dim_strength = {safe_num(s.get('hyprDimStrength'), 0.2)},
+        dim_special = {safe_num(s.get('hyprDimSpecial'), 0.2)},
+        shadow = {{
+            enabled = {lua_bool(s.get('hyprShadowEnabled'), True)},
+            range = {safe_int(s.get('hyprShadowRange'), 4)},
+            render_power = {safe_int(s.get('hyprShadowRenderPower'), 3)},
+            color = "{hypr_rgba(s.get('hyprShadowColor'), s.get('hyprShadowAlpha'))}"
+        }},
         blur = {{
             enabled = {lua_bool(s.get('hyprBlurEnabled'), True)},
             size = {safe_int(s.get('hyprBlurSize'), 5)},
+            passes = {safe_int(s.get('hyprBlurPasses'), 2)},
             noise = {safe_num(s.get('hyprBlurNoise'), 0.0)},
             vibrancy = {safe_num(s.get('hyprBlurVibrancy'), 0.16)},
             contrast = {safe_num(s.get('hyprBlurContrast'), 1.0)},
@@ -670,7 +771,27 @@ hl.config({{
     general = {{
         gaps_in = {safe_int(s.get('hyprGaps'), 5)},
         gaps_out = {safe_int(s.get('hyprGaps'), 5)},
-        border_size = {safe_int(s.get('hyprBorder'), 2)}
+        border_size = {safe_int(s.get('hyprBorder'), 2)},
+        layout = "{safe_choice(s.get('hyprLayoutMode'), 'dwindle', {'dwindle', 'master'})}"
+    }},
+    animations = {{
+        enabled = {lua_bool(s.get('hyprAnimationsEnabled'), True)},
+        bezier = {{
+            {beziers}
+        }},
+        animation = {{
+            {animation_rules}
+        }}
+    }},
+    dwindle = {{
+        preserve_split = {lua_bool(s.get('hyprDwindlePreserveSplit'), True)},
+        smart_split = {lua_bool(s.get('hyprDwindleSmartSplit'), False)},
+        smart_resizing = {lua_bool(s.get('hyprDwindleSmartResizing'), True)}
+    }},
+    master = {{
+        new_status = "{safe_choice(s.get('hyprMasterNewStatus'), 'master', {'master', 'slave'})}",
+        new_on_top = {lua_bool(s.get('hyprMasterNewOnTop'), False)},
+        mfact = {safe_num(s.get('hyprMasterMfact'), 0.55)}
     }},
     windowrules = {{
         {windowrules}
@@ -678,8 +799,7 @@ hl.config({{
 }})
 {darkwindow_lua}
 """
-    with open(LUA_FILE, "w") as f:
-        f.write(lua_content)
+    atomic_write(LUA_FILE, lua_content)
 
 def write_conf(s):
     active_opacity = safe_num(s.get("hyprActiveOpacity"), 1.0)
@@ -688,6 +808,7 @@ def write_conf(s):
     texture_id = s.get("activeTexture", "none")
     shader_backend = str(s.get("shaderBackend", "darkwindow")).lower()
     use_darkwindow = texture_id != "none" and shader_backend in ("darkwindow", "advanced")
+    bezier, animations = animation_profile(s)
 
     rules = []
     if str(s.get("filterGlobal", "false")).lower() == "true":
@@ -696,9 +817,11 @@ def write_conf(s):
         if str(s.get("filterTerminal", "true")).lower() == "true":
             rules.append(f"windowrule = opacity {active_opacity} {inactive_opacity}, match:class kitty")
         if str(s.get("filterBrowser", "false")).lower() == "true":
-            for klass in ("firefox", "zen", "brave-browser"):
+            for klass in BROWSER_CLASSES:
                 rules.append(f"windowrule = opacity {active_opacity} {inactive_opacity}, match:class {klass}")
     rules.append(f"windowrule = opacity {fullscreen_opacity} {fullscreen_opacity}, match:fullscreen true")
+    for rule in custom_window_rules(s.get("customWindowRules")):
+        rules.append(f"windowrule = {rule}")
 
     darkwindow_conf = ""
     if use_darkwindow:
@@ -718,17 +841,41 @@ general {{
     gaps_in = {safe_int(s.get('hyprGaps'), 5)}
     gaps_out = {safe_int(s.get('hyprGaps'), 5)}
     border_size = {safe_int(s.get('hyprBorder'), 2)}
+    layout = {safe_choice(s.get('hyprLayoutMode'), 'dwindle', {'dwindle', 'master'})}
+}}
+
+animations {{
+    enabled = {lua_bool(s.get('hyprAnimationsEnabled'), True)}
+{chr(10).join('    bezier = ' + item for item in bezier)}
+{chr(10).join('    animation = ' + item for item in animations)}
+}}
+
+dwindle {{
+    preserve_split = {lua_bool(s.get('hyprDwindlePreserveSplit'), True)}
+    smart_split = {lua_bool(s.get('hyprDwindleSmartSplit'), False)}
+    smart_resizing = {lua_bool(s.get('hyprDwindleSmartResizing'), True)}
+}}
+
+master {{
+    new_status = {safe_choice(s.get('hyprMasterNewStatus'), 'master', {'master', 'slave'})}
+    new_on_top = {lua_bool(s.get('hyprMasterNewOnTop'), False)}
+    mfact = {safe_num(s.get('hyprMasterMfact'), 0.55)}
 }}
 
 decoration {{
     rounding = {safe_int(s.get('hyprRounding'), 5)}
+    rounding_power = {safe_num(s.get('hyprRoundingPower'), 2.0)}
     active_opacity = {active_opacity}
     inactive_opacity = {inactive_opacity}
     fullscreen_opacity = {fullscreen_opacity}
     screen_shader = {ACTIVE_SHADER if texture_id != 'none' and str(s.get('shaderGlobal', 'false')).lower() == 'true' else ''}
+    dim_inactive = {lua_bool(s.get('hyprDimInactive'), False)}
+    dim_strength = {safe_num(s.get('hyprDimStrength'), 0.2)}
+    dim_special = {safe_num(s.get('hyprDimSpecial'), 0.2)}
     blur {{
         enabled = {lua_bool(s.get('hyprBlurEnabled'), True)}
         size = {safe_int(s.get('hyprBlurSize'), 5)}
+        passes = {safe_int(s.get('hyprBlurPasses'), 2)}
         noise = {safe_num(s.get('hyprBlurNoise'), 0.0)}
         vibrancy = {safe_num(s.get('hyprBlurVibrancy'), 0.16)}
         contrast = {safe_num(s.get('hyprBlurContrast'), 1.0)}
@@ -736,15 +883,33 @@ decoration {{
         xray = {lua_bool(s.get('hyprBlurXray'), False)}
     }}
     shadow {{
+        enabled = {lua_bool(s.get('hyprShadowEnabled'), True)}
         range = {safe_int(s.get('hyprShadowRange'), 4)}
+        render_power = {safe_int(s.get('hyprShadowRenderPower'), 3)}
+        color = {hypr_rgba(s.get('hyprShadowColor'), s.get('hyprShadowAlpha'))}
     }}
 }}
 
 {chr(10).join(rules)}
 {darkwindow_conf}
 """
-    with open(CONF_FILE, "w") as f:
-        f.write(conf_content)
+    atomic_write(CONF_FILE, conf_content)
+
+def ensure_hyprland_entrypoint():
+    """Register VisualFX without replacing the user's Hyprland entrypoint."""
+    if HYPRLAND_LUA.exists():
+        content = HYPRLAND_LUA.read_text()
+        normalized = content.replace('require("conf.binds")require("test")', 'require("conf.binds")\nrequire("test")')
+        if VISUALFX_LUA_REQUIRE not in normalized:
+            normalized = normalized.rstrip() + f"\n{VISUALFX_LUA_REQUIRE}\n"
+        if normalized != content:
+            atomic_write(HYPRLAND_LUA, normalized)
+        return
+
+    if HYPRLAND_CONF.exists():
+        content = HYPRLAND_CONF.read_text()
+        if VISUALFX_CONF_SOURCE not in content:
+            atomic_write(HYPRLAND_CONF, content.rstrip() + f"\n{VISUALFX_CONF_SOURCE}\n")
 
 def apply_terminal_colors(s):
     bg = s.get("termColorBackground", "#000000")
@@ -757,17 +922,15 @@ def apply_terminal_colors(s):
     log(f"Applying Terminal Colors (File Method): BG={bg}, FG={fg}")
     
     # Caminho para o arquivo de cores isolado
-    conf_path = os.path.expanduser("~/.config/kitty/visualfx-colors.conf")
+    conf_path = USER_HOME / ".config/kitty/visualfx-colors.conf"
     
     try:
         # 1. Escreve as cores no arquivo de include
-        with open(conf_path, "w") as f:
-            f.write(f"background {bg}\n")
-            f.write(f"foreground {fg}\n")
+        atomic_write(conf_path, f"background {bg}\nforeground {fg}\n")
         
         # 2. Tenta recarregar via comando oficial (mais forte que sinal)
         # Usamos o caminho completo para o config
-        subprocess.run(["kitten", "@", "set-colors", "--all", "--configured", conf_path], capture_output=True)
+        subprocess.run(["kitten", "@", "set-colors", "--all", "--configured", str(conf_path)], capture_output=True)
         
         # 3. Envia sinal SIGUSR1 como fallback redundante
         subprocess.run(["pkill", "-USR1", "kitty"], capture_output=True)
@@ -776,8 +939,63 @@ def apply_terminal_colors(s):
     except Exception as e:
         log(f"Terminal color sync (File Method) failed: {str(e)}")
 
+def dependency_status(packages):
+    for pkg in shell_packages(packages):
+        result = subprocess.run(["pacman", "-Q", pkg], capture_output=True, text=True)
+        state = "installed" if result.returncode == 0 else "missing"
+        print(f"{pkg}={state}")
+
+def install_dependencies(packages):
+    pkgs = shell_packages(packages)
+    if not pkgs:
+        log("No dependency packages requested.")
+        return
+
+    terminal = None
+    for candidate in ("kitty", "foot", "alacritty", "ghostty", "wezterm"):
+        if shutil.which(candidate):
+            terminal = candidate
+            break
+    if terminal is None:
+        log("No supported terminal found for yay dependency install.")
+        return
+
+    install_cmd = "yay -S --needed " + " ".join(pkgs) + "; echo; read -r -p 'VisualFX: pressione Enter para fechar...'"
+    terminal_commands = {
+        "kitty": ["kitty", "-e", "bash", "-lc", install_cmd],
+        "foot": ["foot", "bash", "-lc", install_cmd],
+        "alacritty": ["alacritty", "-e", "bash", "-lc", install_cmd],
+        "ghostty": ["ghostty", "-e", "bash", "-lc", install_cmd],
+        "wezterm": ["wezterm", "start", "--", "bash", "-lc", install_cmd],
+    }
+    subprocess.Popen(terminal_commands[terminal], start_new_session=True)
+
+def restart_session():
+    script = """
+hyprctl reload
+sleep 0.5
+pgrep -f '[q]s -c noctalia-shell' | xargs -r kill
+sleep 0.4
+setsid qs -c noctalia-shell >/tmp/visualfx-noctalia-shell.log 2>&1 &
+"""
+    subprocess.Popen(["bash", "-lc", script], start_new_session=True)
+
 def main():
-    if len(sys.argv) < 3: return
+    if len(sys.argv) < 2:
+        return
+
+    mode = sys.argv[1]
+    if mode == "deps":
+        dependency_status(sys.argv[2] if len(sys.argv) > 2 else "")
+        return
+    if mode == "install-deps":
+        install_dependencies(sys.argv[2] if len(sys.argv) > 2 else "")
+        return
+    if mode == "restart-session":
+        restart_session()
+        return
+    if len(sys.argv) < 3:
+        return
     
     raw_args = sys.argv[2].split(',')
     s = {}
@@ -790,10 +1008,13 @@ def main():
     write_shader_files(active_texture, s)
     write_lua(s)
     write_conf(s)
+    ensure_hyprland_entrypoint()
 
-    # Recarrega primeiro; em seguida aplica runtime para não perder efeito
-    # quando o arquivo isolado ainda não estiver referenciado pela config base.
-    run_hypr("reload")
+    # Instead of 'reload', we use 'eval' with 'dofile' to apply the lua
+    # configuration directly into the runtime. This prevents Hyprland
+    # from triggering a full config reload pipeline which causes Wayland
+    # pointer grabs to drop and freeze Quickshell.
+    run_hypr("eval", f"dofile('{LUA_FILE}')")
     apply_runtime_config(s)
     apply_shader(active_texture, s)
     apply_terminal_colors(s)
