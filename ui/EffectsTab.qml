@@ -57,6 +57,58 @@ ColumnLayout {
             Layout.fillWidth: true; spacing: 4
             RowLayout {
                 Layout.fillWidth: true
+                NText { text: "Blur Passes"; Layout.fillWidth: true }
+                NText { text: Math.round(pluginApi?.pluginSettings?.hyprBlurPasses ?? 2); color: Color.mPrimary; font.bold: true }
+            }
+            NValueSlider {
+                Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprBlurPasses ?? 2; from: 1; to: 5
+                onMoved: v => { pluginApi.pluginSettings.hyprBlurPasses = Math.round(Math.max(1, Math.min(5, v))); changed() }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 4
+            RowLayout {
+                Layout.fillWidth: true
+                NText { text: "Noise"; Layout.fillWidth: true }
+                NText { text: Math.round((pluginApi?.pluginSettings?.hyprBlurNoise ?? 0.0) * 100) + "%"; color: Color.mPrimary; font.bold: true }
+            }
+            NValueSlider {
+                Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprBlurNoise ?? 0.0; from: 0.0; to: 1.0
+                onMoved: v => { pluginApi.pluginSettings.hyprBlurNoise = Math.max(0.0, Math.min(1.0, v)); changed() }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 4
+            RowLayout {
+                Layout.fillWidth: true
+                NText { text: "Vibrancy"; Layout.fillWidth: true }
+                NText { text: (pluginApi?.pluginSettings?.hyprBlurVibrancy ?? 0.16).toFixed(2); color: Color.mPrimary; font.bold: true }
+            }
+            NValueSlider {
+                Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprBlurVibrancy ?? 0.16; from: 0.0; to: 1.0
+                onMoved: v => { pluginApi.pluginSettings.hyprBlurVibrancy = Math.max(0.0, Math.min(1.0, v)); changed() }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 4
+            RowLayout {
+                Layout.fillWidth: true
+                NText { text: "Contrast"; Layout.fillWidth: true }
+                NText { text: (pluginApi?.pluginSettings?.hyprBlurContrast ?? 1.0).toFixed(2); color: Color.mPrimary; font.bold: true }
+            }
+            NValueSlider {
+                Layout.fillWidth: true; value: pluginApi?.pluginSettings?.hyprBlurContrast ?? 1.0; from: 0.0; to: 2.0
+                onMoved: v => { pluginApi.pluginSettings.hyprBlurContrast = Math.max(0.0, Math.min(2.0, v)); changed() }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 4
+            RowLayout {
+                Layout.fillWidth: true
                 NText { text: "Brightness (Brilho)"; Layout.fillWidth: true }
                 NText { text: (pluginApi?.pluginSettings?.hyprBlurBrightness ?? 1.0).toFixed(2); color: Color.mPrimary; font.bold: true }
             }
